@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -45,18 +45,20 @@ public class MessagingRedisApplication {
 
 	public static void main(String[] args) throws InterruptedException {
 
-		ApplicationContext ctx = SpringApplication.run(MessagingRedisApplication.class, args);
+		try (ConfigurableApplicationContext ctx = SpringApplication.run(MessagingRedisApplication.class, args)) {
+			sendMessages(ctx.getBean(StringRedisTemplate.class), ctx.getBean(Receiver.class), 500L);
+		}
+	}
 
-		StringRedisTemplate template = ctx.getBean(StringRedisTemplate.class);
-		Receiver receiver = ctx.getBean(Receiver.class);
-
-		while (receiver.getCount() == 0) {
-
+	static void sendMessages(StringRedisTemplate template, Receiver receiver, long delayMillis)
+			throws InterruptedException {
+		for (int attempt = 0; attempt < 20 && receiver.getCount() == 0; attempt++) {
 			LOGGER.info("Sending message...");
 			template.convertAndSend("chat", "Hello from Redis!");
-			Thread.sleep(500L);
+			Thread.sleep(delayMillis);
 		}
-
-		System.exit(0);
+		if (receiver.getCount() == 0) {
+			throw new IllegalStateException("No Redis message received after 20 attempts");
+		}
 	}
 }

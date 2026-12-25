@@ -118,8 +118,10 @@ The `main()` method kicks off everything by creating a Spring application contex
 application context then starts the message listener container, and the message listener
 container bean starts listening for messages. The `main()` method then retrieves the
 `StringRedisTemplate` bean from the application context and uses it to send a
-`Hello from Redis!` message on the `chat` topic. Finally, it closes the Spring application
-context, and the application ends.
+`Hello from Redis!` message on the `chat` topic. The sample retries every 500 milliseconds
+to give the listener time to start. If the receiver still has not received a message
+after 20 attempts, the application throws an `IllegalStateException`. The
+try-with-resources block closes the application context in either case.
 
 == Run the Application
 
